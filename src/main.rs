@@ -1,8 +1,13 @@
-use anyhow::Result;
+use anyhow::{Context, Result};
+use grammers_session::storages::SqliteSession;
+use monsieur_self::commands::BotContext;
 use monsieur_self::config::AppConfig;
 use monsieur_self::state::StateStore;
+use monsieur_self::userbot::run_userbot;
 use std::path::PathBuf;
-use tracing::info;
+use std::sync::Arc;
+use tokio::sync::watch;
+use tracing::{error, info};
 use tracing_subscriber::EnvFilter;
 
 #[tokio::main]
@@ -29,30 +34,83 @@ async fn main() -> Result<()> {
         }
     }
 
-    let cfg = AppConfig::load(config_path.as_deref())?;
-    cfg.validate()?;
+    let (shutdown_tx, shutdown_rx) = watch::channel(false);
+    tokio::spawn(async move {
+        if tokio::signal::ctrl_c().await.is_ok() {
+            let _ = shutdown_tx.send(true);
+        }
+    });
 
-    let store = StateStore::load_or_create(&cfg.paths.state_file).await?;
-    let snap = store.snapshot().await;
+    loop {
+        let cfg = Arc::new(AppConfig::load(config_path.as_deref())?);
+        cfg.validate()?;
 
-    info!(
-        state_file = %store.path().display(),
-        prefix = %cfg.bot.command_prefix,
-        timezone = %cfg.profile.timezone,
-        helper_bot = cfg.has_helper_bot(),
-        gemini = cfg.has_gemini(),
-        notes = snap.notes.len(),
-        "Monsieur-Self v{} initialized",
-        env!("CARGO_PKG_VERSION")
-    );
+        let state = StateStore::load_or_create(&cfg.paths.state_file).await?;
 
-    if check_only {
-        info!("configuration and state validated successfully");
-        return Ok(());
+        if check_only {
+            info!(
+                prefix = %cfg.bot.command_prefix,
+                timezone = %cfg.profile.timezone,
+                helper_bot = cfg.has_helper_bot(),
+                gemini = cfg.has_gemini(),
+                "configuration and state validated successfully"
+            );
+            return Ok(());
+        }
+
+        if let Some(parent) = cfg
+            .telegram
+            .session_path
+            .parent()
+            .filter(|p| !p.as_os_str().is_empty())
+        {
+            tokio::fs::create_dir_all(parent).await.with_context(|| {
+                format!("failed to create session directory {}", parent.display())
+            })?;
+        }
+        let session = Arc::new(
+            SqliteSession::open(&cfg.telegram.session_path)
+                .await
+                .with_context(|| {
+                    format!(
+                        "failed to open session {}",
+                        cfg.telegram.session_path.display()
+                    )
+                })?,
+        );
+
+        let (restart_tx, _restart_rx) = watch::channel(false);
+        let ctx = Arc::new(BotContext::new(
+            Arc::clone(&cfg),
+            state,
+            session,
+            restart_tx,
+        )?);
+
+        info!(
+            prefix = %cfg.bot.command_prefix,
+            timezone = %cfg.profile.timezone,
+            helper_bot = cfg.has_helper_bot(),
+            gemini = cfg.has_gemini(),
+            "Monsieur-Self v{} initialized",
+            env!("CARGO_PKG_VERSION")
+        );
+
+        match run_userbot(ctx, shutdown_rx.clone()).await {
+            Ok(true) => {
+                info!("restarting runtime loop");
+                continue;
+            }
+            Ok(false) => {
+                info!("shutting down cleanly");
+                break;
+            }
+            Err(err) => {
+                error!(error = %err, "userbot exited with error");
+                return Err(err);
+            }
+        }
     }
 
-    info!("waiting for shutdown signal (Ctrl+C)");
-    tokio::signal::ctrl_c().await?;
-    info!("shutting down cleanly");
     Ok(())
 }
