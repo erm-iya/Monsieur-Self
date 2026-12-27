@@ -975,7 +975,7 @@ async fn resolve_target_user_id(client: &Client, msg: &Message, arg: Option<&str
     anyhow::bail!("reply to a user or provide a user ID / @username")
 }
 
-async fn lookup_cached_peer_ref(ctx: &Arc<BotContext>, id: PeerId) -> Option<PeerRef> {
+pub(crate) async fn lookup_cached_peer_ref(ctx: &Arc<BotContext>, id: PeerId) -> Option<PeerRef> {
     let info = ctx.session.peer(id).await.ok()??;
     Some(PeerRef {
         id,

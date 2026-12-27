@@ -1,3 +1,7 @@
+use crate::automation::{
+    AutomationRuntime, handle_incoming_message, handle_message_edited, handle_outgoing_text_mode,
+    run_profile_scheduler,
+};
 use crate::commands::{BotContext, handle_outgoing_command};
 use anyhow::Result;
 use grammers_client::update::Update;
@@ -34,6 +38,14 @@ pub async fn run_userbot(
         "userbot authorized and listening for updates"
     );
 
+    let runtime = Arc::new(AutomationRuntime::default());
+    let scheduler_task = tokio::spawn(run_profile_scheduler(
+        Arc::clone(&ctx),
+        client.clone(),
+        Arc::clone(&runtime),
+        shutdown_rx.clone(),
+    ));
+
     let mut updates = client
         .stream_updates(updates, UpdatesConfiguration { catch_up: true })
         .await
@@ -65,16 +77,35 @@ pub async fn run_userbot(
                         continue;
                     }
                 };
-                if let Update::NewMessage(msg) = update {
-                    if msg.outgoing() {
+                match update {
+                    Update::NewMessage(msg) => {
                         let ctx_cloned = Arc::clone(&ctx);
                         let client_cloned = client.clone();
+                        let rt_cloned = Arc::clone(&runtime);
                         tasks.spawn(async move {
-                            if let Err(err) = handle_outgoing_command(&ctx_cloned, &client_cloned, &msg).await {
-                                error!(error = %err, "outgoing handler error");
+                            let res = if msg.outgoing() {
+                                match handle_outgoing_command(&ctx_cloned, &client_cloned, &msg).await {
+                                    Ok(true) => Ok(()),
+                                    Ok(false) => handle_outgoing_text_mode(&ctx_cloned, &msg).await,
+                                    Err(err) => Err(err),
+                                }
+                            } else {
+                                handle_incoming_message(&ctx_cloned, &client_cloned, &rt_cloned, &msg).await
+                            };
+                            if let Err(err) = res {
+                                error!(error = %err, "message handler error");
                             }
                         });
                     }
+                    Update::MessageEdited(msg) => {
+                        let ctx_cloned = Arc::clone(&ctx);
+                        tasks.spawn(async move {
+                            if let Err(err) = handle_message_edited(&ctx_cloned, &msg).await {
+                                error!(error = %err, "edit watcher error");
+                            }
+                        });
+                    }
+                    _ => {}
                 }
             }
             Some(res) = tasks.join_next(), if !tasks.is_empty() => {
@@ -85,6 +116,7 @@ pub async fn run_userbot(
         }
     }
 
+    scheduler_task.abort();
     if let Err(err) = updates.sync_update_state().await {
         warn!(error = %err, "failed to sync update state on shutdown");
     }
