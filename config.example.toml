@@ -1,0 +1,54 @@
+# Copy this file to `config.toml` and fill in your credentials.
+# Any value can also be overridden via environment variables (see `.env.example`).
+
+[telegram]
+# Get these from https://my.telegram.org
+api_id = 0
+api_hash = ""
+# Path to the MTProto session file (SQLite, never share this file)
+session_path = "runtime/monsieur.session"
+# Optional private channel/group ID for `.download` backups (e.g. -1001234567890).
+# If omitted, downloaded media is forwarded to Saved Messages.
+# log_channel_id = -1001234567890
+
+[bot]
+# Optional inline helper bot token from @BotFather (enable inline mode via /setinline).
+token = ""
+# Username without leading '@' so `.panel` and `.xo` know which inline bot to query.
+username = ""
+# Telegram user IDs allowed to manage the bot through the inline panel.
+admin_users = []
+# Command prefix for userbot commands (recommended: "." so normal chats never misfire).
+command_prefix = "."
+
+[gemini]
+# Optional Gemini API key from https://aistudio.google.com/app/apikey
+api_key = ""
+# Model identifier passed to generativelanguage.googleapis.com
+model = "gemini-flash-latest"
+request_timeout_secs = 45
+
+[profile]
+# IANA timezone used by timename, timebio, and timeprofile clock overlays.
+timezone = "Asia/Tehran"
+# Bio template; `{time}` is replaced with the stylized current HH:MM.
+bio_template = "Monsieur-Self · {time}"
+# Optional path to a square background image for the analog clock profile photo.
+# If omitted, a dark minimal radial dial is rendered procedurally.
+# clock_background = "assets/clock_bg.jpg"
+# Optional custom message sent at HH:MM when H == M and timecrush is enabled.
+crush_time_message = "Thinking of you at {time}"
+# User profile summary shown in the inline helper panel's Info view.
+display_name = "Monsieur-Self User"
+display_username = ""
+
+[limits]
+# Safety caps to protect the account from Telegram flood waits and bans.
+max_spam_count = 25
+max_flood_lines = 50
+max_clean_count = 100
+action_interval_secs = 5
+
+[paths]
+state_file = "runtime/data.json"
+downloads_dir = "runtime/downloads"

@@ -1,0 +1,30 @@
+# Build outputs
+/target/
+
+# Secrets & local configuration
+.env
+config.toml
+*.session
+*.session-journal
+*.session-wal
+*.session-shm
+
+# Runtime state & generated assets
+data.json
+data.json.tmp
+runtime/
+downloads/
+clock_out.png
+*.mp3
+
+# Python legacy artifacts
+__pycache__/
+*.py[cod]
+venv/
+.venv/
+
+# OS & editor files
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
