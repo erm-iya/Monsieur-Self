@@ -1,0 +1,21 @@
+[package]
+name = "monsieur-self"
+version = "2.0.0"
+edition = "2024"
+description = "Modern, fast Telegram user-bot and inline helper panel rewritten in Rust."
+license = "MIT"
+repository = "https://github.com/erm-iya/Monsieur-Self"
+
+[dependencies]
+anyhow = "1.0"
+chrono = { version = "0.4", features = ["serde"] }
+chrono-tz = "0.10"
+dotenvy = "0.15"
+rand = "0.9"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+thiserror = "2.0"
+tokio = { version = "1.55", features = ["macros", "rt-multi-thread", "fs", "sync", "time", "signal"] }
+toml = "1.2"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
