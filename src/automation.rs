@@ -142,14 +142,14 @@ async fn update_clock_photo(
         .await?;
 
     // Delete only the previous auto-generated clock photo so real profile photos stay untouched.
-    if let Some((prev, uploaded_at)) = runtime.last_clock_photo.lock().await.take() {
-        if uploaded_at.elapsed() < Duration::from_secs(600) {
-            let _ = client
-                .invoke(&tl::functions::photos::DeletePhotos {
-                    id: vec![tl::enums::InputPhoto::Photo(prev)],
-                })
-                .await;
-        }
+    if let Some((prev, uploaded_at)) = runtime.last_clock_photo.lock().await.take()
+        && uploaded_at.elapsed() < Duration::from_secs(600)
+    {
+        let _ = client
+            .invoke(&tl::functions::photos::DeletePhotos {
+                id: vec![tl::enums::InputPhoto::Photo(prev)],
+            })
+            .await;
     }
 
     let resp = client
@@ -259,12 +259,13 @@ pub async fn handle_incoming_message(
         }
     }
 
-    if snap.comment && !snap.comment_text.trim().is_empty() {
-        if let Some(tl::enums::MessageFwdHeader::Header(fwd)) = msg.forward_header() {
-            if fwd.saved_from_peer.is_some() && !msg.outgoing() {
-                let _ = msg.reply(snap.comment_text.as_str()).await;
-            }
-        }
+    if snap.comment
+        && !snap.comment_text.trim().is_empty()
+        && let Some(tl::enums::MessageFwdHeader::Header(fwd)) = msg.forward_header()
+        && fwd.saved_from_peer.is_some()
+        && !msg.outgoing()
+    {
+        let _ = msg.reply(snap.comment_text.as_str()).await;
     }
 
     if snap.afk.status && (is_private || msg.mentioned()) {
@@ -320,10 +321,10 @@ async fn send_throttled_actions(
     let cooldown = Duration::from_secs(ctx.cfg.limits.action_interval_secs.max(2));
     {
         let mut guard = runtime.last_action.lock().await;
-        if let Some(last) = guard.get(&chat_key) {
-            if last.elapsed() < cooldown {
-                return;
-            }
+        if let Some(last) = guard.get(&chat_key)
+            && last.elapsed() < cooldown
+        {
+            return;
         }
         guard.insert(chat_key, Instant::now());
     }

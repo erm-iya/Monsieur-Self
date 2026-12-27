@@ -83,10 +83,11 @@ pub fn parse_command(raw: &str, prefix: &str) -> Option<Command> {
         return None;
     }
 
-    if let Some(rest) = trimmed.strip_prefix('#') {
-        if !rest.is_empty() && rest.chars().all(|c| c.is_alphanumeric() || c == '_') {
-            return Some(Command::UseNote(rest.to_string()));
-        }
+    if let Some(rest) = trimmed.strip_prefix('#')
+        && !rest.is_empty()
+        && rest.chars().all(|c| c.is_alphanumeric() || c == '_')
+    {
+        return Some(Command::UseNote(rest.to_string()));
     }
 
     let body = trimmed.strip_prefix(prefix)?.trim();

@@ -2,6 +2,7 @@ use anyhow::{Context, Result};
 use grammers_session::storages::SqliteSession;
 use monsieur_self::commands::BotContext;
 use monsieur_self::config::AppConfig;
+use monsieur_self::helper_bot::run_helper_bot;
 use monsieur_self::state::StateStore;
 use monsieur_self::userbot::run_userbot;
 use std::path::PathBuf;
@@ -96,7 +97,16 @@ async fn main() -> Result<()> {
             env!("CARGO_PKG_VERSION")
         );
 
-        match run_userbot(ctx, shutdown_rx.clone()).await {
+        let helper_task = cfg
+            .has_helper_bot()
+            .then(|| tokio::spawn(run_helper_bot(Arc::clone(&ctx), shutdown_rx.clone())));
+
+        let result = run_userbot(ctx, shutdown_rx.clone()).await;
+        if let Some(task) = helper_task {
+            let _ = task.await;
+        }
+
+        match result {
             Ok(true) => {
                 info!("restarting runtime loop");
                 continue;
