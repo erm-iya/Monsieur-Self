@@ -80,12 +80,11 @@ pub async fn handle_outgoing_command(
             | Command::ListNotes
             | Command::DelNote(_)
             | Command::UseNote(_)
-    ) {
-        if ctx.state.update(|s| s.disable_afk()).await? {
-            let _ = msg
-                .respond(InputMessage::new().html("<b>AFK Mode Disabled</b>"))
-                .await;
-        }
+    ) && ctx.state.update(|s| s.disable_afk()).await?
+    {
+        let _ = msg
+            .respond(InputMessage::new().html("<b>AFK Mode Disabled</b>"))
+            .await;
     }
 
     debug!(command = ?cmd, "executing outgoing command");
@@ -954,10 +953,10 @@ async fn invoke_helper_inline(
 }
 
 async fn resolve_target_user_id(client: &Client, msg: &Message, arg: Option<&str>) -> Result<i64> {
-    if let Some(replied) = msg.get_reply().await? {
-        if let Some(sender) = replied.sender_id() {
-            return Ok(sender.bare_id_unchecked());
-        }
+    if let Some(replied) = msg.get_reply().await?
+        && let Some(sender) = replied.sender_id()
+    {
+        return Ok(sender.bare_id_unchecked());
     }
     if let Some(raw) = arg.map(str::trim).filter(|s| !s.is_empty()) {
         if let Ok(id) = raw.parse::<i64>() {

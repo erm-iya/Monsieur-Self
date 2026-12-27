@@ -115,20 +115,20 @@ pub fn render_clock_png(
 }
 
 fn build_background(size: u32, background_path: Option<&Path>) -> RgbaImage {
-    if let Some(path) = background_path.filter(|p| p.exists()) {
-        if let Ok(img) = image::open(path) {
-            let mut rgba = img
-                .resize_to_fill(size, size, FilterType::Triangle)
-                .to_rgba8();
-            // Darken the photo slightly so the clock hands stay legible.
-            for px in rgba.pixels_mut() {
-                px[0] = (px[0] as f32 * 0.48) as u8;
-                px[1] = (px[1] as f32 * 0.48) as u8;
-                px[2] = (px[2] as f32 * 0.52) as u8;
-                px[3] = 255;
-            }
-            return rgba;
+    if let Some(path) = background_path.filter(|p| p.exists())
+        && let Ok(img) = image::open(path)
+    {
+        let mut rgba = img
+            .resize_to_fill(size, size, FilterType::Triangle)
+            .to_rgba8();
+        // Darken the photo slightly so the clock hands stay legible.
+        for px in rgba.pixels_mut() {
+            px[0] = (px[0] as f32 * 0.48) as u8;
+            px[1] = (px[1] as f32 * 0.48) as u8;
+            px[2] = (px[2] as f32 * 0.52) as u8;
+            px[3] = 255;
         }
+        return rgba;
     }
 
     let c = size as f32 / 2.0;
